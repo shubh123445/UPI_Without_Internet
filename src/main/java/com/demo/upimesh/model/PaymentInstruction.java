@@ -12,8 +12,7 @@ import java.math.BigDecimal;
  *            differ, so the resulting ciphertexts and their hashes also differ.
  *   - signedAt: lets the server reject stale packets ("freshness window"). Without
  *               this, an attacker who got the ciphertext could replay it weeks later.
- *   - pinHash: in a real system the user enters a UPI PIN; we'd verify it against
- *              a hash held by the bank. Here we just record it for realism.
+ *   - pinHash: placeholder for a fixed demo value. No authentication or signing.
  */
 public class PaymentInstruction {
 
@@ -22,7 +21,7 @@ public class PaymentInstruction {
     private BigDecimal amount;
     private String pinHash;
     private String nonce;     // UUID, unique per payment intent
-    private Long signedAt;    // epoch millis, when sender signed
+    private Long signedAt;    // epoch millis, creation time on the simulated phone
 
     public PaymentInstruction() {}
 

@@ -20,9 +20,9 @@ import java.security.spec.MGF1ParameterSpec;
 import java.util.Base64;
 
 /*
- * Hybrid encryption — the same pattern used by TLS, PGP, Signal, etc.
+ * Hybrid encryption for the simulated mesh.
  *
- * Why hybrid? RSA can only encrypt small data (~245 bytes for a 2048-bit key).
+ * Why hybrid? RSA can only encrypt small data (190 bytes with the parameters below).
  * Our payment instruction (JSON) might be ~300 bytes, and in real use we might
  * include device certificates and signatures pushing it well over.
  *
@@ -126,7 +126,7 @@ public class HybridCryptoService {
     }
 
     /**
-     * SHA-256 of the ciphertext. THIS is the idempotency key
+     * Hash the packet bytes so equivalent Base64 encodings share a delivery key.
      *
      * Why ciphertext and not packetId? Because intermediates can rewrite packetId
      * but cannot forge a valid ciphertext for a different payload. Two delivered
@@ -134,7 +134,7 @@ public class HybridCryptoService {
      */
     public String hashCiphertext(String base64Ciphertext) throws Exception {
         MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
-        byte[] hash = sha256.digest(base64Ciphertext.getBytes());
+        byte[] hash = sha256.digest(Base64.getDecoder().decode(base64Ciphertext));
         StringBuilder hex = new StringBuilder();
         for (byte b : hash) {
             hex.append(String.format("%02x", b));

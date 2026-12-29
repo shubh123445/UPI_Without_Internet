@@ -7,20 +7,9 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * In-memory idempotency cache. In production this would be Redis with SETNX +
- * TTL — exactly the same semantics, just distributed across instances.
- *
- * The contract:
- *   - claim(hash) returns true on first call, false on every call after that
- *     (within the TTL window)
- *   - the operation is atomic — even if 100 threads call claim(hash) at the
- *     same instant, exactly one returns true
- *
- * This is what kills the "three bridges deliver simultaneously" problem.
- * ConcurrentHashMap.putIfAbsent is the JVM-local equivalent of Redis SETNX.
- */
+/** Atomic, single-process delivery claims. SQL uniqueness outlives the cache. */
 @Service
 public class IdempotencyService {
 
@@ -35,8 +24,19 @@ public class IdempotencyService {
      */
     public boolean claim(String packetHash) {
         Instant now = Instant.now();
-        Instant prev = seen.putIfAbsent(packetHash, now);
-        return prev == null;
+        AtomicBoolean claimed = new AtomicBoolean();
+        seen.compute(packetHash, (key, previous) -> {
+            if (previous != null && previous.plusSeconds(ttlSeconds).isAfter(now)) {
+                return previous;
+            }
+            claimed.set(true);
+            return now;
+        });
+        return claimed.get();
+    }
+
+    public void release(String packetHash) {
+        seen.remove(packetHash);
     }
 
     public int size() {

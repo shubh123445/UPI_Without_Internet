@@ -14,15 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/*
- * The killer test: simulates the "three bridges deliver at the same instant"
- * scenario the user explicitly cared about.
- */
 @SpringBootTest
 class IdempotencyConcurrencyTest {
 
@@ -66,9 +63,12 @@ class IdempotencyConcurrencyTest {
             });
         }
 
-        start.countDown(); // release all 3 threads at once
-        for (Future<?> f : futures) f.get(5, TimeUnit.SECONDS);
-        pool.shutdown();
+        try {
+            start.countDown();
+            for (Future<?> f : futures) f.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
 
         assertEquals(1, settled.get(), "exactly one bridge should settle");
         assertEquals(2, duplicates.get(), "the other two should be duplicates");
@@ -107,5 +107,40 @@ class IdempotencyConcurrencyTest {
         assertEquals(original.getReceiverVpa(), decrypted.getReceiverVpa());
         assertEquals(0, original.getAmount().compareTo(decrypted.getAmount()));
         assertEquals(original.getNonce(), decrypted.getNonce());
+    }
+
+    @Test
+    void sqlProtectsAgainstCacheLossAndReencryptedIntent() throws Exception {
+        var packet = demoService.createPacket("alice@demo", "bob@demo", new BigDecimal("3.50"), "1234", 5);
+        var original = crypto.decrypt(packet.getCiphertext());
+        var balance = accounts.findById("alice@demo").orElseThrow().getBalance();
+        assertEquals("SETTLED", bridge.ingest(packet, "first", 1).outcome());
+
+        idempotency.clear();
+        packet.setPacketId(UUID.randomUUID().toString());
+        assertEquals("DUPLICATE_DROPPED", bridge.ingest(packet, "second", 2).outcome());
+        packet.setCiphertext(crypto.encrypt(original, serverKey.getPublicKey()));
+        assertEquals("DUPLICATE_DROPPED", bridge.ingest(packet, "third", 3).outcome());
+        assertEquals(balance.subtract(new BigDecimal("3.50")),
+                accounts.findById("alice@demo").orElseThrow().getBalance());
+    }
+
+    @Test
+    void replayWindowUsesEncryptedTimestampEvenWhenOuterTimestampIsFresh() throws Exception {
+        var packet = demoService.createPacket("alice@demo", "bob@demo", BigDecimal.TEN, "1234", 5);
+        var payment = crypto.decrypt(packet.getCiphertext());
+        payment.setSignedAt(System.currentTimeMillis() - TimeUnit.HOURS.toMillis(25));
+        packet.setCiphertext(crypto.encrypt(payment, serverKey.getPublicKey()));
+        assertEquals("stale_packet", bridge.ingest(packet, "first", 1).reason());
+        payment.setSignedAt(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(10));
+        packet.setCiphertext(crypto.encrypt(payment, serverKey.getPublicKey()));
+        assertEquals("future_dated", bridge.ingest(packet, "first", 1).reason());
+        assertEquals(0, idempotency.size());
+    }
+
+    @Test
+    void bridgeValidatesAmountsIndependentlyOfTheDemoForm() throws Exception {
+        var packet = demoService.createPacket("alice@demo", "bob@demo", new BigDecimal("0.001"), "1234", 5);
+        assertEquals("invalid_payment", bridge.ingest(packet, "first", 1).reason());
     }
 }

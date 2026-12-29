@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Offline UPI · Mesh simulator</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="kicker">LOCAL SIMULATOR &nbsp; / &nbsp; DEMO FUNDS</div>
+      <h1>Offline UPI mesh</h1></div>
+    <button id="reset" class="plain" title="Remove packets from devices. Keep balances and ledger.">Clear packets</button>
+  </header>
+  <section class="actions">
+    <form id="payment">
+      <h2><b>1</b> Create offline</h2>
+      <div class="fields">
+        <label>From<select id="sender"></select></label>
+        <label>To<select id="receiver"></select></label>
+        <label>Amount (₹)<input type="number" id="amount" min="0.01" step="0.01" value="500" required></label>
+      </div>
+      <button id="send" disabled>Encrypt payment</button>
+    </form>
+    <div>
+      <h2><b>2</b> Relay nearby</h2>
+      <p>Copy the encrypted packet to nearby phones. Each hop uses one unit of TTL.</p>
+      <button id="gossip" disabled>Relay packet</button>
+    </div>
+    <div>
+      <h2><b>3</b> Settle online</h2>
+      <p>Two bridges upload the same packet. Only one copy can change the balances.</p>
+      <button id="flush" disabled>Upload from bridges</button>
+    </div>
+  </section>
+  <div class="message" role="status" id="message">Loading demo accounts…</div>
+  <div class="columns">
+    <section>
+      <h2>Simulated devices <small id="cache"></small></h2>
+      <div id="devices"></div>
+      <p class="note">Relays see routing details and encrypted bytes. The server checks the payment timestamp on upload.</p>
+    </section>
+    <section>
+      <h2>Account balances <small>INR</small></h2>
+      <table><thead><tr><th>Account</th><th>VPA</th><th>Balance</th></tr></thead><tbody id="accounts"></tbody></table>
+    </section>
+  </div>
+  <section>
+    <h2>SQL ledger <small>Latest 20 decisions</small></h2>
+    <div class="scroll">
+      <table><thead><tr><th>ID</th><th>From</th><th>To</th><th>Amount</th><th>Decision</th><th>Bridge</th><th>Hops</th><th>Time</th></tr></thead>
+        <tbody id="transactions"></tbody></table>
+    </div>
+    <p id="empty">No payments processed yet.</p>
+  </section>
+  <section>
+    <h2>Activity <small>AES-GCM / RSA-OAEP</small></h2>
+    <pre id="log">Ready for a demo payment.</pre>
+  </section>
+</main>
+</body>
+</html>

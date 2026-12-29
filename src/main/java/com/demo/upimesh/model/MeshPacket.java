@@ -25,6 +25,8 @@ public class MeshPacket {
     @Min(0)
     private int ttl; // Hops remaining; intermediates decrement it
 
+    private int hopCount; // Local simulator metric, independent of the starting TTL
+
     @NotNull
     private Long createdAt; // epoch millis, when sender created the packet
 
@@ -35,6 +37,9 @@ public class MeshPacket {
 
     public String getPacketId() { return packetId; }
     public void setPacketId(String packetId) { this.packetId = packetId; }
+
+    public int getHopCount() { return hopCount; }
+    public void setHopCount(int hopCount) { this.hopCount = hopCount; }
 
     public int getTtl() { return ttl; }
     public void setTtl(int ttl) { this.ttl = ttl; }

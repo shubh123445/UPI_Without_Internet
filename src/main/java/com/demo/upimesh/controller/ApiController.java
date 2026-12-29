@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.util.*;
 
@@ -15,7 +17,7 @@ import java.util.*;
  * The endpoints split into three groups:
  *   /api/server-key      → so simulated senders can fetch the server's public key
  *   /api/mesh/*          → simulator endpoints (inject, gossip, flush)
- *   /api/bridge/ingest   → THE real production endpoint a real bridge node would hit
+ *   /api/bridge/ingest   → ingestion endpoint for an encrypted packet
  *   /api/accounts, /api/transactions → for the dashboard
  */
 @RestController
@@ -48,12 +50,16 @@ public class ApiController {
      * and inject it into the mesh at the given device
      */
     @PostMapping("/demo/send")
-    public ResponseEntity<?> demoSend(@RequestBody DemoSendRequest req) throws Exception {
+    public ResponseEntity<?> demoSend(@Valid @RequestBody DemoSendRequest req) throws Exception {
+        String startDevice = req.startDevice == null ? "phone-alice" : req.startDevice;
+        if (mesh.getDevice(startDevice) == null || req.senderVpa.equals(req.receiverVpa)
+                || !accountRepo.existsById(req.senderVpa) || !accountRepo.existsById(req.receiverVpa)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Choose two different demo accounts and a known device."));
+        }
         MeshPacket packet = demo.createPacket(
                 req.senderVpa, req.receiverVpa, req.amount, req.pin,
                 req.ttl == null ? 5 : req.ttl);
 
-        String startDevice = req.startDevice == null ? "phone-alice" : req.startDevice;
         mesh.inject(startDevice, packet);
 
         return ResponseEntity.ok(Map.of(
@@ -65,11 +71,11 @@ public class ApiController {
     }
 
     public static class DemoSendRequest {
-        public String senderVpa;
-        public String receiverVpa;
-        public BigDecimal amount;
-        public String pin;
-        public Integer ttl;
+        @NotBlank public String senderVpa;
+        @NotBlank public String receiverVpa;
+        @NotNull @Positive @Digits(integer = 15, fraction = 2) public BigDecimal amount;
+        @Pattern(regexp = "1234") @NotNull public String pin = "1234"; // Fixed demo value only
+        @Min(0) @Max(100) public Integer ttl;
         public String startDevice;
     }
 
@@ -119,7 +125,7 @@ public class ApiController {
         // Upload them in parallel to actually exercise concurrent idempotency.
         uploads.parallelStream().forEach(up -> {
             BridgeIngestionService.IngestResult r =
-                    bridge.ingest(up.packet(), up.bridgeNodeId(), 5 - up.packet().getTtl());
+                    bridge.ingest(up.packet(), up.bridgeNodeId(), up.packet().getHopCount());
             synchronized (results) {
                 results.add(Map.of(
                         "bridgeNode", up.bridgeNodeId(),
@@ -140,20 +146,19 @@ public class ApiController {
     @PostMapping("/mesh/reset")
     public Map<String, Object> meshReset() {
         mesh.resetMesh();
-        idempotency.clear();
-        return Map.of("status", "mesh and idempotency cache cleared");
+        return Map.of("status", "mesh cleared");
     }
 
     // -------------------------------------------------------- bridge
 
     /**
-     * THE PRODUCTION ENDPOINT.
+     * Direct upload for a simulated bridge.
      * In a real deployment, the Android app's bridge logic POSTs here whenever
      * the device has internet and is holding mesh packets.
      */
     @PostMapping("/bridge/ingest")
     public ResponseEntity<?> ingest(
-            @RequestBody MeshPacket packet,
+            @Valid @RequestBody MeshPacket packet,
             @RequestHeader(value = "X-Bridge-Node-Id", defaultValue = "unknown") String bridgeNodeId,
             @RequestHeader(value = "X-Hop-Count", defaultValue = "0") int hopCount) {
 

@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * and copies packets between them, decrementing TTL each hop.
  *
  * When a device with internet (a "bridge node") holds a packet, the demo's
- * /api/mesh/flush endpoint causes it to actually POST that packet to our
+ * /api/mesh/flush endpoint passes that packet directly to our
  * backend — simulating the moment a phone walks outside and gets 4G.
  */
 @Service
@@ -27,7 +27,7 @@ public class MeshSimulatorService {
     private final Map<String, VirtualDevice> devices = new ConcurrentHashMap<>();
 
     public MeshSimulatorService() {
-        // Default scenario: 4 offline phones in a basement, 1 phone outside with 4G
+        // Default scenario: Three offline devices and two bridges carrying the same packets
         seedDefaultDevices();
     }
 
@@ -35,7 +35,7 @@ public class MeshSimulatorService {
         devices.put("phone-alice",   new VirtualDevice("phone-alice",   false));
         devices.put("phone-stranger1", new VirtualDevice("phone-stranger1", false));
         devices.put("phone-stranger2", new VirtualDevice("phone-stranger2", false));
-        devices.put("phone-stranger3", new VirtualDevice("phone-stranger3", false));
+        devices.put("phone-stranger3", new VirtualDevice("phone-stranger3", true));
         devices.put("phone-bridge",  new VirtualDevice("phone-bridge",  true));
     }
 
@@ -87,6 +87,7 @@ public class MeshSimulatorService {
                     MeshPacket copy = new MeshPacket();
                     copy.setPacketId(pkt.getPacketId());
                     copy.setTtl(pkt.getTtl() - 1);
+                    copy.setHopCount(pkt.getHopCount() + 1);
                     copy.setCreatedAt(pkt.getCreatedAt());
                     copy.setCiphertext(pkt.getCiphertext());
                     dst.hold(copy);

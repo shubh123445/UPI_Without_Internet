@@ -10,7 +10,7 @@
 
 @echo off
 @REM set title of command window
-title %0
+title Maven Wrapper
 
 @REM Avoid leaking environment variables to the system
 setlocal
@@ -19,7 +19,7 @@ set ERROR_CODE=0
 
 @REM Decide JVM
 if not "%JAVA_HOME%"=="" goto OkJHome
-set MAVEN_JAVA_EXE=java.exe
+set "MAVEN_JAVA_EXE=java.exe"
 goto chkMHome
 
 :OkJHome
@@ -35,34 +35,17 @@ set "MAVEN_PROJECTBASEDIR=%~dp0"
 @REM strip trailing backslash
 if "%MAVEN_PROJECTBASEDIR:~-1%"=="\" set "MAVEN_PROJECTBASEDIR=%MAVEN_PROJECTBASEDIR:~0,-1%"
 
-set WRAPPER_JAR="%MAVEN_PROJECTBASEDIR%\.mvn\wrapper\maven-wrapper.jar"
-set WRAPPER_LAUNCHER=org.apache.maven.wrapper.MavenWrapperMain
+set "WRAPPER_JAR=%MAVEN_PROJECTBASEDIR%\.mvn\wrapper\maven-wrapper.jar"
+set "DOWNLOAD_URL=https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.2/maven-wrapper-3.3.2.jar"
 
-set DOWNLOAD_URL="https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.2/maven-wrapper-3.3.2.jar"
-
-@REM First-run: download the wrapper JAR if missing.
-if not exist %WRAPPER_JAR% (
-    echo Downloading Maven Wrapper from %DOWNLOAD_URL% ...
-    powershell -Command "& {[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri %DOWNLOAD_URL% -OutFile %WRAPPER_JAR%}"
-    if not exist %WRAPPER_JAR% (
-        echo ERROR: failed to download Maven Wrapper.
-        goto error
-    )
+if not exist "%WRAPPER_JAR%" (
+    echo Downloading Maven Wrapper ...
+    powershell -NoProfile -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri $env:DOWNLOAD_URL -OutFile ($env:WRAPPER_JAR + '.tmp'); Move-Item -Force -LiteralPath ($env:WRAPPER_JAR + '.tmp') -Destination $env:WRAPPER_JAR"
+    if errorlevel 1 goto error
 )
 
-%MAVEN_JAVA_EXE% ^
-  %JVM_CONFIG_MAVEN_PROPS% ^
-  %MAVEN_OPTS% ^
-  -classpath %WRAPPER_JAR% ^
-  "-Dmaven.multiModuleProjectDirectory=%MAVEN_PROJECTBASEDIR%" ^
-  %WRAPPER_LAUNCHER% %*
-
-if ERRORLEVEL 1 goto error
-goto end
+"%MAVEN_JAVA_EXE%" %MAVEN_OPTS% -classpath "%WRAPPER_JAR%" "-Dmaven.multiModuleProjectDirectory=%MAVEN_PROJECTBASEDIR%" org.apache.maven.wrapper.MavenWrapperMain %*
+exit /b %ERRORLEVEL%
 
 :error
-set ERROR_CODE=1
-
-:end
-endlocal & set ERROR_CODE=%ERROR_CODE%
-exit /B %ERROR_CODE%
+exit /b 1

@@ -6,13 +6,13 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /*
- * Permanent record of every settled transaction. Once written, never modified.
+ * SQL record of every settled transaction. Once written, never modified.
  * The packetHash is the idempotency key — uniqueness is enforced at the DB level
  * as a defense-in-depth fallback if the Redis-style cache layer ever fails.
  */
 @Entity
 @Table(name = "transactions",
-        indexes = { @Index(name = "idx_packet_hash", columnList = "packetHash", unique = true) })
+        uniqueConstraints = @UniqueConstraint(columnNames = {"sender_vpa", "nonce"}))
 public class Transaction {
 
     @Id
@@ -22,8 +22,11 @@ public class Transaction {
     @Column(nullable = false, unique = true, length = 64)
     private String packetHash; // SHA-256 hex of the encrypted packet
 
-    @Column(nullable = false)
+    @Column(nullable = false, name = "sender_vpa")
     private String senderVpa;
+
+    @Column(nullable = false, length = 64)
+    private String nonce;
 
     @Column(nullable = false)
     private String receiverVpa;
@@ -56,6 +59,9 @@ public class Transaction {
 
     public String getPacketHash() { return packetHash; }
     public void setPacketHash(String packetHash) { this.packetHash = packetHash; }
+
+    public String getNonce() { return nonce; }
+    public void setNonce(String nonce) { this.nonce = nonce; }
 
     public String getSenderVpa() { return senderVpa; }
     public void setSenderVpa(String senderVpa) { this.senderVpa = senderVpa; }

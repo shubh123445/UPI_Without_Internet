@@ -29,13 +29,14 @@ WRAPPER_URL="https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven
 if [ ! -f "$WRAPPER_JAR" ]; then
   echo "Downloading Maven Wrapper from $WRAPPER_URL ..."
   if command -v curl >/dev/null 2>&1; then
-    curl -sL -o "$WRAPPER_JAR" "$WRAPPER_URL"
+    curl -fsSL -o "$WRAPPER_JAR.tmp" "$WRAPPER_URL"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$WRAPPER_JAR" "$WRAPPER_URL"
+    wget -q -O "$WRAPPER_JAR.tmp" "$WRAPPER_URL"
   else
     echo "ERROR: need curl or wget to download Maven Wrapper." >&2
     exit 1
   fi
+  mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"
 fi
 
 exec "$JAVA_EXE" \

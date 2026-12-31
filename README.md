@@ -1,4 +1,4 @@
-# UPI without internet
+# ![UPI Without Internet](docs/upi-without-internet.jpg)
 
 A Spring Boot backend and local simulator for delayed, UPI-style payments. A simulated phone creates an encrypted payment without contacting a bank. Nearby devices carry copies to two bridges. When the bridges upload, the backend checks the payment and updates a SQL ledger.
 
